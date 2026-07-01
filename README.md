@@ -58,7 +58,7 @@
 
 ```bash
 # 克隆项目
-git clone <repository-url>
+git clone https://github.com/CarrotFish/Game-Wiki-Database
 cd Game-Wiki-Database
 
 # 安装依赖
