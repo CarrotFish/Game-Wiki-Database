@@ -1,0 +1,1149 @@
+   <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库管理后台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; height: 100vh; background: #f5f5f5; }
+        
+        /* 侧边栏 */
+        .sidebar { width: 220px; background: #1a1a2e; color: #fff; overflow-y: auto; flex-shrink: 0; }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid #333; font-size: 18px; font-weight: bold; }
+        .sidebar-menu { list-style: none; padding: 10px 0; }
+        .sidebar-menu li { padding: 12px 20px; cursor: pointer; transition: background 0.2s; }
+        .sidebar-menu li:hover { background: #16213e; }
+        .sidebar-menu li.active { background: #0f3460; border-left: 4px solid #e94560; }
+        
+        /* 主内容区 */
+        .main-content { flex: 1; overflow: auto; padding: 20px; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .page-header h1 { font-size: 24px; color: #333; }
+        
+        /* 按钮 */
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: #0f3460; color: #fff; }
+        .btn-primary:hover { background: #1a5276; }
+        .btn-success { background: #28a745; color: #fff; }
+        .btn-danger { background: #dc3545; color: #fff; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-sm { padding: 4px 8px; font-size: 12px; }
+        
+        /* 表格 */
+        .data-table { width: 100%; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .data-table table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #eee; }
+        .data-table th { background: #f8f9fa; font-weight: 600; color: #333; }
+        .data-table tr:hover { background: #f8f9fa; }
+        
+        /* 模态框 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: #fff; border-radius: 8px; padding: 24px; width: 600px; max-width: 90vw; max-height: 80vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h2 { font-size: 20px; color: #333; }
+        .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+        
+        /* 表单 */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; color: #555; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        
+        /* 标签选择 */
+        .tag-select { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .tag-option { display: flex; align-items: center; gap: 4px; padding: 4px 10px; background: #e9ecef; border-radius: 16px; cursor: pointer; }
+        .tag-option input { display: none; }
+        .tag-option.selected { background: #0f3460; color: #fff; }
+        
+        /* 搜索框 */
+        .search-box { margin-bottom: 16px; }
+        .search-box input { padding: 10px 16px; width: 300px; border: 1px solid #ddd; border-radius: 24px; font-size: 14px; }
+        
+        /* 消息提示 */
+        .message { position: fixed; top: 20px; right: 20px; padding: 12px 24px; border-radius: 4px; color: #fff; z-index: 2000; }
+        .message.success { background: #28a745; }
+        .message.error { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <div class="sidebar-header">📊 数据库管理</div>
+        <ul class="sidebar-menu">
+            <li class="active" data-entity="games">游戏管理</li>
+            <li data-entity="tags">标签管理</li>
+            <li data-entity="platforms">平台管理</li>
+            <li data-entity="developers">开发商管理</li>
+            <li data-entity="publishers">发行商管理</li>
+            <li data-entity="voice_actors">声优管理</li>
+            <li data-entity="character_tags">角色标签管理</li>
+            <li data-entity="characters">角色管理</li>
+            <li data-entity="game_characters">角色-游戏关联</li>
+            <li data-entity="character_relations">角色-角色关系</li>
+            <li data-entity="routes">路线管理</li>
+            <li data-entity="endings">结局管理</li>
+            <li data-entity="users">用户管理</li>
+        </ul>
+    </div>
+    
+    <!-- 登录模态框 -->
+    <div id="loginModal" class="modal-overlay" style="z-index: 2000;">
+        <div class="modal" style="width: 400px;">
+            <div class="modal-header">
+                <h2>管理员登录</h2>
+                <button class="modal-close" onclick="closeLoginModal()">&times;</button>
+            </div>
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>用户名 / 邮箱</label>
+                    <input type="text" id="loginUsername" required placeholder="请输入用户名或邮箱">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="loginPassword" required placeholder="请输入密码">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">登录</button>
+                    <button type="button" class="btn" onclick="closeLoginModal()">取消</button>
+                </div>
+                <p style="margin-top: 12px; font-size: 12px; color: #666;">
+                    演示账号: 玩家A / password123 或 玩家B / password456
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content" style="display: none;">
+        <div class="page-header">
+            <h1 id="page-title">游戏管理</h1>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <span id="loggedInUser" style="color: #666; font-size: 14px;"></span>
+                <button class="btn btn-primary" id="add-btn" onclick="openCreateModal()">+ 新增</button>
+                <button class="btn btn-danger" onclick="handleLogout()">退出登录</button>
+            </div>
+        </div>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="搜索..." oninput="handleSearch()">
+        </div>
+        <div class="data-table" id="data-container">
+            <table>
+                <thead id="table-head"></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- 模态框 -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modal-title">新增</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modal-form"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        let currentEntity = 'games';
+        let currentData = [];
+        let editingId = null;
+        let accessToken = localStorage.getItem('gamewiki_token');
+        let currentUser = JSON.parse(localStorage.getItem('gamewiki_user') || 'null');
+
+        // ============================================================================
+        // 认证相关函数
+        // ============================================================================
+
+        function updateAuthUI() {
+            if (currentUser) {
+                document.getElementById('loggedInUser').textContent = '欢迎, ' + currentUser.nickname;
+                document.querySelector('.main-content').style.display = 'block';
+                document.getElementById('loginModal').style.display = 'none';
+                loadEntity('games');
+            } else {
+                document.getElementById('loggedInUser').textContent = '';
+                document.querySelector('.main-content').style.display = 'none';
+                document.getElementById('loginModal').style.display = 'flex';
+            }
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const formData = new FormData();
+                formData.append('username', username);
+                formData.append('password', password);
+
+                const response = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || '登录失败');
+                }
+
+                const data = await response.json();
+                accessToken = data.access_token;
+                currentUser = data.user;
+                
+                // 检查用户是否为管理员 (level >= 100)
+                if (!currentUser.level || currentUser.level < 100) {
+                    accessToken = null;
+                    currentUser = null;
+                    localStorage.removeItem('gamewiki_token');
+                    localStorage.removeItem('gamewiki_user');
+                    showMessage('仅管理员可访问此页面', 'error');
+                    return;
+                }
+                
+                localStorage.setItem('gamewiki_token', accessToken);
+                localStorage.setItem('gamewiki_user', JSON.stringify(currentUser));
+                
+                showMessage('登录成功', 'success');
+                updateAuthUI();
+                closeLoginModal();
+            } catch (error) {
+                showMessage('登录失败: ' + error.message, 'error');
+            }
+        }
+
+        function handleLogout() {
+            accessToken = null;
+            currentUser = null;
+            localStorage.removeItem('gamewiki_token');
+            localStorage.removeItem('gamewiki_user');
+            showMessage('已退出登录', 'success');
+            updateAuthUI();
+        }
+
+        function closeLoginModal() {
+            document.getElementById('loginModal').style.display = 'none';
+        }
+
+        // 页面加载时检查认证状态
+        window.addEventListener('DOMContentLoaded', function() {
+            if (accessToken && currentUser) {
+                // 检查缓存的用户是否为管理员
+                if (currentUser.level && currentUser.level >= 100) {
+                    updateAuthUI();
+                } else {
+                    // 缓存的用户不是管理员，清除缓存并显示登录框
+                    accessToken = null;
+                    currentUser = null;
+                    localStorage.removeItem('gamewiki_token');
+                    localStorage.removeItem('gamewiki_user');
+                    document.getElementById('loginModal').style.display = 'flex';
+                }
+            } else {
+                document.getElementById('loginModal').style.display = 'flex';
+            }
+        });
+
+        // 实体配置
+        const entityConfig = {
+            games: {
+                title: '游戏管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'title', label: '标题' },
+                    { key: 'subtitle', label: '副标题' },
+                    { key: 'description', label: '简介' },
+                    { key: 'release_date', label: '发售日期' },
+                    { key: 'engine', label: '引擎' },
+                    { key: 'is_complete', label: '是否完结' },
+                    { key: 'dlc_count', label: 'DLC数量' }
+                ],
+                formFields: [
+                    { key: 'title', label: '标题', type: 'text', required: true },
+                    { key: 'subtitle', label: '副标题', type: 'text' },
+                    { key: 'description', label: '简介', type: 'textarea' },
+                    { key: 'release_date', label: '发售日期', type: 'datetime-local' },
+                    { key: 'engine', label: '引擎', type: 'text' },
+                    { key: 'is_complete', label: '是否完结', type: 'select', options: ['0', '1'] },
+                    { key: 'dlc_count', label: 'DLC数量', type: 'number' },
+                    { key: 'developer_id', label: '开发商ID', type: 'text' },
+                    { key: 'publisher_id', label: '发行商ID', type: 'text' },
+                    { key: 'platform_ids', label: '关联平台', type: 'multi_select' },
+                    { key: 'tag_ids', label: '关联标签', type: 'multi_select_tags' }
+                ],
+                searchKey: 'title'
+            },
+            tags: {
+                title: '标签管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'description', label: '描述' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'description', label: '描述', type: 'textarea' }
+                ],
+                searchKey: 'name'
+            },
+            platforms: {
+                title: '平台管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'type', label: '类型' },
+                    { key: 'description', label: '描述' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'type', label: '类型', type: 'select', options: ['PC', '主机', '移动设备', '云'] },
+                    { key: 'description', label: '描述', type: 'textarea' }
+                ],
+                searchKey: 'name'
+            },
+            developers: {
+                title: '开发商管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'country', label: '国家/地区' },
+                    { key: 'founded_year', label: '成立年份' },
+                    { key: 'description', label: '描述' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'country', label: '国家/地区', type: 'text' },
+                    { key: 'website', label: '官网', type: 'text' },
+                    { key: 'founded_year', label: '成立年份', type: 'number' },
+                    { key: 'description', label: '描述', type: 'textarea' }
+                ],
+                searchKey: 'name'
+            },
+            publishers: {
+                title: '发行商管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'country', label: '国家/地区' },
+                    { key: 'founded_year', label: '成立年份' },
+                    { key: 'description', label: '描述' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'country', label: '国家/地区', type: 'text' },
+                    { key: 'website', label: '官网', type: 'text' },
+                    { key: 'founded_year', label: '成立年份', type: 'number' },
+                    { key: 'description', label: '描述', type: 'textarea' }
+                ],
+                searchKey: 'name'
+            },
+            voice_actors: {
+                title: '声优管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'name_jp', label: '日文原名' },
+                    { key: 'gender', label: '性别' },
+                    { key: 'birthplace', label: '出生地' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'name_jp', label: '日文原名', type: 'text' },
+                    { key: 'gender', label: '性别', type: 'select', options: ['男', '女', '其他'] },
+                    { key: 'birthday', label: '生日', type: 'date' },
+                    { key: 'birthplace', label: '出生地', type: 'text' },
+                    { key: 'biography', label: '简介', type: 'textarea' },
+                    { key: 'website', label: '个人网站', type: 'text' }
+                ],
+                searchKey: 'name'
+            },
+            character_tags: {
+                title: '角色标签管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'description', label: '描述' },
+                    { key: 'category', label: '分类' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'description', label: '描述', type: 'textarea' },
+                    { key: 'category', label: '分类', type: 'select', options: ['性格', '外貌', '身份', '其他'] }
+                ],
+                searchKey: 'name'
+            },
+            characters: {
+                title: '角色管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'gender', label: '性别' },
+                    { key: 'age_range', label: '年龄段' },
+                    { key: 'is_player_char', label: '可操作角色' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'gender', label: '性别', type: 'select', options: ['男', '女', '其他'] },
+                    { key: 'age_range', label: '年龄段', type: 'text' },
+                    { key: 'image', label: '图片URL', type: 'text' },
+                    { key: 'voice_actor_id', label: '声优ID', type: 'text' },
+                    { key: 'is_player_char', label: '可操作角色', type: 'select', options: ['0', '1'] },
+                    { key: 'bio', label: '角色传记', type: 'textarea' },
+                    { key: 'tag_ids', label: '角色标签', type: 'multi_select_char_tags' }
+                ],
+                searchKey: 'name'
+            },
+            game_characters: {
+                title: '角色-游戏关联管理',
+                columns: [
+                    { key: 'game_id', label: '游戏ID' },
+                    { key: 'character_id', label: '角色ID' },
+                    { key: 'role_type', label: '角色类型' },
+                    { key: 'is_main', label: '是否主要角色' },
+                    { key: 'appearance', label: '出场描述' }
+                ],
+                formFields: [
+                    { key: 'game_id', label: '游戏ID', type: 'text', required: true },
+                    { key: 'character_id', label: '角色ID', type: 'text', required: true },
+                    { key: 'role_type', label: '角色类型', type: 'select', options: ['主角', '配角', '反派', '可攻略', '支线', '其他'] },
+                    { key: 'is_main', label: '是否主要角色', type: 'select', options: ['0', '1'] },
+                    { key: 'unlock_condition', label: '解锁条件(JSON)', type: 'textarea' },
+                    { key: 'appearance', label: '出场描述', type: 'textarea' }
+                ],
+                searchKey: 'game_id'
+            },
+            routes: {
+                title: '路线管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'description', label: '描述' },
+                    { key: 'game', label: '所属游戏' },
+                    { key: 'is_hidden', label: '是否隐藏' },
+                    { key: 'is_main_route', label: '是否路线Tag' },
+                    { key: 'is_active', label: '是否激活' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'description', label: '描述', type: 'textarea' },
+                    { key: 'is_hidden', label: '是否隐藏', type: 'select', options: ['0', '1'] },
+                    { key: 'is_main_route', label: '是否路线Tag', type: 'select', options: ['0', '1'] },
+                    { key: 'is_active', label: '是否激活', type: 'select', options: ['0', '1'] },
+                    { key: 'game_id', label: '所属游戏ID', type: 'text' },
+                    { key: 'parent_route_id', label: '父路线ID', type: 'text' },
+                    { key: 'character_id', label: '关联角色ID', type: 'text' }
+                ],
+                searchKey: 'name'
+            },
+            endings: {
+                title: '结局管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: '名称' },
+                    { key: 'ending_type', label: '类型' },
+                    { key: 'route', label: '所属路线' },
+                    { key: 'description', label: '描述' }
+                ],
+                formFields: [
+                    { key: 'name', label: '名称', type: 'text', required: true },
+                    { key: 'ending_type', label: '类型', type: 'text' },
+                    { key: 'requirements', label: '触发条件(JSON)', type: 'textarea' },
+                    { key: 'description', label: '描述', type: 'textarea' },
+                    { key: 'route_id', label: '所属路线ID', type: 'text' }
+                ],
+                searchKey: 'name'
+            },
+            character_relations: {
+                title: '角色-角色关系管理',
+                columns: [
+                    { key: 'character_id', label: '角色ID' },
+                    { key: 'related_character_id', label: '关联角色ID' },
+                    { key: 'relation_type', label: '关系类型' }
+                ],
+                formFields: [
+                    { key: 'character_id', label: '角色ID', type: 'text', required: true },
+                    { key: 'related_character_id', label: '关联角色ID', type: 'text', required: true },
+                    { key: 'relation_type', label: '关系类型', type: 'text', required: true }
+                ],
+                searchKey: 'character_id'
+            },
+            users: {
+                title: '用户管理',
+                columns: [
+                    { key: 'id', label: 'ID' },
+                    { key: 'nickname', label: '昵称' },
+                    { key: 'email', label: '邮箱' },
+                    { key: 'level', label: '等级' },
+                    { key: 'created_at', label: '创建时间' }
+                ],
+                formFields: [
+                    { key: 'nickname', label: '昵称', type: 'text', required: true },
+                    { key: 'password', label: '密码', type: 'password' },
+                    { key: 'email', label: '邮箱', type: 'email', required: true },
+                    { key: 'gender', label: '性别', type: 'select', options: ['男', '女', '其他'] },
+                    { key: 'level', label: '等级', type: 'number' },
+                    { key: 'description', label: '简介', type: 'textarea' }
+                ],
+                searchKey: 'nickname'
+            }
+        };
+
+        // 初始化
+        document.querySelectorAll('.sidebar-menu li').forEach(item => {
+            item.addEventListener('click', function() {
+                document.querySelectorAll('.sidebar-menu li').forEach(i => i.classList.remove('active'));
+                this.classList.add('active');
+                currentEntity = this.dataset.entity;
+                loadEntity(currentEntity);
+            });
+        });
+
+        async function loadEntity(entity) {
+            currentEntity = entity;
+            const config = entityConfig[entity];
+            document.getElementById('page-title').textContent = config.title;
+            document.getElementById('search-input').placeholder = `搜索${config.searchKey}...`;
+            document.getElementById('search-input').value = '';
+            await loadData();
+        }
+
+        let platformCache = [];
+        let tagCache = [];
+        let currentGameTagIds = [];
+        let characterTagCache = [];
+        let currentCharacterTagIds = [];
+        let gameCache = [];
+        let currentCharacterGameIds = [];
+
+        async function loadData() {
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/admin/${currentEntity}`, { headers });
+                const data = await response.json();
+                currentData = data;
+                renderTable(currentData);
+                
+                // 如果是游戏管理，预加载平台数据和标签数据
+                if (currentEntity === 'games') {
+                    await loadPlatforms();
+                    await loadTags();
+                }
+                
+                // 如果是角色管理，预加载角色标签数据和游戏列表
+                if (currentEntity === 'characters') {
+                    await loadCharacterTags();
+                    await loadGames();
+                }
+            } catch (error) {
+                showMessage('加载数据失败: ' + error.message, 'error');
+            }
+        }
+
+        async function loadPlatforms() {
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/admin/platforms`, { headers });
+                platformCache = await response.json();
+            } catch (error) {
+                console.error('加载平台数据失败:', error);
+                platformCache = [];
+            }
+        }
+
+        async function loadTags() {
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/admin/tags`, { headers });
+                tagCache = await response.json();
+            } catch (error) {
+                console.error('加载标签数据失败:', error);
+                tagCache = [];
+            }
+        }
+
+        async function loadCharacterTags() {
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/character-tags`, { headers });
+                characterTagCache = await response.json();
+            } catch (error) {
+                console.error('加载角色标签数据失败:', error);
+                characterTagCache = [];
+            }
+        }
+
+        async function loadGames() {
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/admin/games`, { headers });
+                gameCache = await response.json();
+            } catch (error) {
+                console.error('加载游戏数据失败:', error);
+                gameCache = [];
+            }
+        }
+
+        function renderTable(data) {
+            const config = entityConfig[currentEntity];
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('table-body');
+            
+            // 渲染表头
+            thead.innerHTML = '<tr>' + 
+                config.columns.map(col => `<th>${col.label}</th>`).join('') +
+                '<th>操作</th></tr>';
+            
+            // 渲染表体
+            tbody.innerHTML = data.map(item => {
+                const cells = config.columns.map(col => {
+                    let value = item[col.key];
+                    if (col.key === 'is_complete' || col.key === 'is_player_char' || col.key === 'is_hidden' || col.key === 'is_active' || col.key === 'is_main_route' || col.key === 'is_main') {
+                        value = value ? '是' : '否';
+                    }
+                    if (col.key === 'game' && item.game) {
+                        value = item.game.title || item.game.name;
+                    }
+                    if (col.key === 'route' && item.route) {
+                        value = item.route.name;
+                    }
+                    // 游戏-角色关联：显示游戏名称和角色名称
+                    if (col.key === 'game_id' && item.game) {
+                        value = item.game.title || '-';
+                    }
+                    if (col.key === 'character_id' && item.character) {
+                        value = item.character.name || '-';
+                    }
+                    // 角色-角色关系：显示角色名称和关联角色名称
+                    if (col.key === 'character_id' && item.character) {
+                        value = item.character.name || '-';
+                    }
+                    if (col.key === 'related_character_id' && item.related_character) {
+                        value = item.related_character.name || '-';
+                    }
+                    return `<td>${value || '-'}</td>`;
+                }).join('');
+                
+                // 游戏-角色关联使用复合主键
+                if (currentEntity === 'game_characters') {
+                    const game_id = item.game_id;
+                    const character_id = item.character_id;
+                    return `<tr>
+                        ${cells}
+                        <td>
+                            <button class="btn btn-warning btn-sm" onclick="openEditModal('${game_id}/${character_id}')">编辑</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteItem('${game_id}/${character_id}')">删除</button>
+                        </td>
+                    </tr>`;
+                }
+                
+                // 角色-角色关系使用复合主键
+                if (currentEntity === 'character_relations') {
+                    const char_id = item.character_id;
+                    const related_id = item.related_character_id;
+                    return `<tr>
+                        ${cells}
+                        <td>
+                            <button class="btn btn-warning btn-sm" onclick="openEditModal('${char_id}/${related_id}')">编辑</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteItem('${char_id}/${related_id}')">删除</button>
+                        </td>
+                    </tr>`;
+                }
+                
+                return `<tr>
+                    ${cells}
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="openEditModal('${item.id}')">编辑</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteItem('${item.id}')">删除</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function handleSearch() {
+            const keyword = document.getElementById('search-input').value.toLowerCase();
+            if (!keyword) {
+                renderTable(currentData);
+                return;
+            }
+            const filtered = currentData.filter(item => {
+                return JSON.stringify(item).toLowerCase().includes(keyword);
+            });
+            renderTable(filtered);
+        }
+
+        async function openCreateModal() {
+            editingId = null;
+            document.getElementById('modal-title').textContent = '新增';
+            renderForm();
+            document.getElementById('modal-overlay').classList.add('show');
+        }
+
+        async function openEditModal(id) {
+            editingId = id;
+            document.getElementById('modal-title').textContent = '编辑';
+            
+            // 如果是编辑游戏，先获取游戏的平台关联信息和标签关联信息
+            if (currentEntity === 'games') {
+                await loadGamePlatforms(id);
+                await loadGameTags(id);
+            }
+            
+            // 如果是编辑角色，先获取角色的标签关联信息和游戏关联信息
+            if (currentEntity === 'characters') {
+                await loadCharacterTags();
+                await loadCharacterTagsAssociation(id);
+                await loadCharacterGamesAssociation(id);
+            }
+            
+            renderForm();
+            document.getElementById('modal-overlay').classList.add('show');
+        }
+
+        // 存储游戏当前的平台ID列表
+        let currentGamePlatformIds = [];
+
+        async function loadGamePlatforms(gameId) {
+            currentGamePlatformIds = [];
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/games/${gameId}/platforms`, { headers });
+                const platforms = await response.json();
+                currentGamePlatformIds = platforms.map(p => p.id);
+            } catch (error) {
+                console.error('加载游戏平台信息失败:', error);
+                currentGamePlatformIds = [];
+            }
+        }
+
+        async function loadGameTags(gameId) {
+            currentGameTagIds = [];
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/games/${gameId}/tags`, { headers });
+                const tags = await response.json();
+                currentGameTagIds = tags.map(t => t.id);
+            } catch (error) {
+                console.error('加载游戏标签信息失败:', error);
+                currentGameTagIds = [];
+            }
+        }
+
+        async function loadCharacterTagsAssociation(characterId) {
+            currentCharacterTagIds = [];
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                const response = await fetch(`${API_BASE}/api/characters/${characterId}/tags`, { headers });
+                const tags = await response.json();
+                currentCharacterTagIds = tags.map(t => t.id);
+            } catch (error) {
+                console.error('加载角色标签信息失败:', error);
+                currentCharacterTagIds = [];
+            }
+        }
+
+        async function loadCharacterGamesAssociation(characterId) {
+            currentCharacterGameIds = [];
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+                // 通过 game_characters API 获取该角色关联的游戏
+                const response = await fetch(`${API_BASE}/api/admin/game_characters?character_id=${characterId}`, { headers });
+                const gameChars = await response.json();
+                currentCharacterGameIds = gameChars.map(gc => gc.game_id);
+            } catch (error) {
+                console.error('加载角色游戏关联信息失败:', error);
+                currentCharacterGameIds = [];
+            }
+        }
+
+        function renderForm() {
+            const config = entityConfig[currentEntity];
+            const formContainer = document.getElementById('modal-form');
+            
+            if (editingId) {
+                // 编辑模式，加载现有数据
+                let item = null;
+                // game_characters 使用复合主键 game_id/character_id
+                if (currentEntity === 'game_characters') {
+                    const parts = editingId.split('/');
+                    if (parts.length === 2) {
+                        const game_id = parts[0];
+                        const character_id = parts[1];
+                        item = currentData.find(d => d.game_id === game_id && d.character_id === character_id);
+                    }
+                }
+                // character_relations 使用复合主键 character_id/related_character_id
+                else if (currentEntity === 'character_relations') {
+                    const parts = editingId.split('/');
+                    if (parts.length === 2) {
+                        const character_id = parts[0];
+                        const related_character_id = parts[1];
+                        item = currentData.find(d => d.character_id === character_id && d.related_character_id === related_character_id);
+                    }
+                } else {
+                    item = currentData.find(d => d.id === editingId);
+                }
+                if (!item) return;
+                
+                formContainer.innerHTML = config.formFields.map(field => {
+                    // 对于游戏编辑的字段，使用从API获取的关联ID而不是从currentData获取
+                    let fieldValue = item[field.key];
+                    if (currentEntity === 'games' && field.key === 'platform_ids') {
+                        fieldValue = currentGamePlatformIds;
+                    }
+                    if (currentEntity === 'games' && field.key === 'tag_ids') {
+                        fieldValue = currentGameTagIds;
+                    }
+                    if (currentEntity === 'characters' && field.key === 'tag_ids') {
+                        fieldValue = currentCharacterTagIds;
+                    }
+                    if (currentEntity === 'characters' && field.key === 'game_ids') {
+                        fieldValue = currentCharacterGameIds;
+                    }
+                    return createFormField(field, fieldValue);
+                }).join('') + '<div class="form-actions">' +
+                    '<button class="btn btn-primary" onclick="saveItem()">保存</button>' +
+                    '<button class="btn" onclick="closeModal()">取消</button>' +
+                    '</div>';
+            } else {
+                // 新增模式
+                formContainer.innerHTML = config.formFields.map(field => {
+                    return createFormField(field, '');
+                }).join('') + '<div class="form-actions">' +
+                    '<button class="btn btn-primary" onclick="saveItem()">保存</button>' +
+                    '<button class="btn" onclick="closeModal()">取消</button>' +
+                    '</div>';
+            }
+        }
+
+        function createFormField(field, value) {
+            let input = '';
+            switch (field.type) {
+                case 'text':
+                case 'email':
+                case 'password':
+                case 'number':
+                case 'date':
+                case 'datetime-local':
+                    input = `<input type="${field.type}" id="field-${field.key}" value="${value || ''}" ${field.required ? 'required' : ''}>`;
+                    break;
+                case 'textarea':
+                    input = `<textarea id="field-${field.key}">${value || ''}</textarea>`;
+                    break;
+                case 'select':
+                    input = `<select id="field-${field.key}">${field.options.map(opt => 
+                        `<option value="${opt}" ${value == opt ? 'selected' : ''}>${opt}</option>`
+                    ).join('')}</select>`;
+                    break;
+                case 'multi_select':
+                    // 多选复选框 - 用于平台选择
+                    const platformOptions = field.key === 'platform_ids' ? platformCache : [];
+                    const platformSelectedValues = Array.isArray(value) ? value : (value ? JSON.parse(value) : []);
+                    input = createCheckboxGroup(field.key, platformOptions, platformSelectedValues, '平台');
+                    break;
+                case 'multi_select_tags':
+                    // 多选复选框 - 用于标签选择
+                    const tagOptions = tagCache;
+                    const tagSelectedValues = Array.isArray(value) ? value : (value ? JSON.parse(value) : []);
+                    input = createCheckboxGroup(field.key, tagOptions, tagSelectedValues, '标签');
+                    break;
+                case 'multi_select_char_tags':
+                    // 多选复选框 - 用于角色标签选择
+                    const charTagOptions = characterTagCache;
+                    const charTagSelectedValues = Array.isArray(value) ? value : (value ? JSON.parse(value) : []);
+                    input = createCheckboxGroup(field.key, charTagOptions, charTagSelectedValues, '角色标签');
+                    break;
+                case 'multi_select_games':
+                    // 多选复选框 - 用于游戏选择（角色-游戏多对多关联）
+                    const gameOptions = gameCache;
+                    const gameSelectedValues = Array.isArray(value) ? value : (value ? JSON.parse(value) : []);
+                    input = createCheckboxGroup(field.key, gameOptions, gameSelectedValues, '游戏');
+                    break;
+            }
+            return `<div class="form-group"><label>${field.label}${field.required ? ' *' : ''}</label>${input}</div>`;
+        }
+
+        function createCheckboxGroup(fieldKey, options, selectedValues, labelName) {
+            let html = '<div class="multi-select-container" style="max-height: 150px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 8px;">';
+            
+            if (options.length === 0) {
+                html += `<p style="color: #999; font-size: 12px;">暂无可用${labelName}，请先在"${labelName}管理"中添加${labelName}</p>`;
+                html += '</div>';
+                return html;
+            }
+            
+            // 对于游戏标签（tag_ids），直接显示所有选项（扁平结构，无父子关系）
+            if (fieldKey === 'tag_ids') {
+                options.forEach(tag => {
+                    const checked = selectedValues.includes(tag.id) ? 'checked' : '';
+                    html += `<div style="display: flex; align-items: center; padding: 6px 8px; cursor: pointer; border-radius: 4px;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='transparent'">
+                        <input type="checkbox" name="field-${fieldKey}" value="${tag.id}" ${checked} style="margin-right: 10px; flex-shrink: 0; width: 18px; height: 18px;">
+                        <span style="flex: 1; line-height: 1.5;">${tag.name}</span>
+                    </div>`;
+                });
+            } else if (fieldKey === 'char_tag_ids' || fieldKey === 'char_tag_ids') {
+                // 角色标签按分类显示
+                const categories = {};
+                options.forEach(opt => {
+                    const cat = opt.category || '其他';
+                    if (!categories[cat]) categories[cat] = [];
+                    categories[cat].push(opt);
+                });
+                
+                Object.keys(categories).sort().forEach(cat => {
+                    html += `<div style="margin-bottom: 12px;">`;
+                    html += `<div style="font-weight: bold; padding: 8px 0 4px; color: #333; font-size: 13px; border-bottom: 1px solid #eee; margin-bottom: 4px;">${cat}</div>`;
+                    categories[cat].forEach(tag => {
+                        const checked = selectedValues.includes(tag.id) ? 'checked' : '';
+                        html += `<div style="display: flex; align-items: center; padding: 6px 8px 6px 24px; cursor: pointer; border-radius: 4px; color: #555;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='transparent'">
+                            <input type="checkbox" name="field-${fieldKey}" value="${tag.id}" ${checked} style="margin-right: 10px; flex-shrink: 0; width: 18px; height: 18px;">
+                            <span style="flex: 1; line-height: 1.5;">${tag.name}</span>
+                        </div>`;
+                    });
+                    html += `</div>`;
+                });
+            } else {
+                // 非标签类型，直接显示所有选项
+                options.forEach(opt => {
+                    const checked = selectedValues.includes(opt.id) ? 'checked' : '';
+                    html += `<div style="display: flex; align-items: center; padding: 6px 8px; cursor: pointer; border-radius: 4px;" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='transparent'">
+                        <input type="checkbox" name="field-${fieldKey}" value="${opt.id}" ${checked} style="margin-right: 10px; flex-shrink: 0; width: 18px; height: 18px;">
+                        <span style="flex: 1; line-height: 1.5;">${opt.name}</span>
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            return html;
+        }
+
+        async function saveItem() {
+            const config = entityConfig[currentEntity];
+            const data = {};
+            
+            // 获取所有表单值
+            config.formFields.forEach(field => {
+                const el = document.getElementById(`field-${field.key}`);
+                if (el) {
+                    let value = el.value;
+                    if (field.type === 'number') value = value ? parseInt(value) : null;
+                    if (field.key === 'is_complete' || field.key === 'is_player_char' || field.key === 'is_hidden' || field.key === 'is_active' || field.key === 'is_main_route' || field.key === 'is_main') {
+                        value = value === '1' || value === 1;
+                    }
+                    // 处理多选框（平台选择、标签选择和角色标签选择）
+                    if (field.type === 'multi_select' || field.type === 'multi_select_tags' || field.type === 'multi_select_char_tags') {
+                        const checkboxes = document.querySelectorAll(`input[name="field-${field.key}"]:checked`);
+                        value = Array.from(checkboxes).map(cb => cb.value);
+                    }
+                    data[field.key] = value || null;
+                }
+            });
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+
+                // 如果是编辑游戏且有平台选择，先更新平台关联
+                if (editingId && currentEntity === 'games') {
+                    const platformCheckboxes = document.querySelectorAll('input[name="field-platform_ids"]:checked');
+                    const platformIds = Array.from(platformCheckboxes).map(cb => cb.value);
+                    
+                    try {
+                        await fetch(`${API_BASE}/api/games/${editingId}/platforms`, {
+                            method: 'PUT',
+                            headers,
+                            body: JSON.stringify(platformIds)
+                        });
+                    } catch (error) {
+                        console.error('更新平台关联失败:', error);
+                        showMessage('更新平台关联失败', 'error');
+                        return;
+                    }
+                    
+                    // 更新标签关联
+                    const tagCheckboxes = document.querySelectorAll('input[name="field-tag_ids"]:checked');
+                    const tagIds = Array.from(tagCheckboxes).map(cb => cb.value);
+                    
+                    try {
+                        await fetch(`${API_BASE}/api/games/${editingId}/tags`, {
+                            method: 'PUT',
+                            headers,
+                            body: JSON.stringify(tagIds)
+                        });
+                    } catch (error) {
+                        console.error('更新标签关联失败:', error);
+                        showMessage('更新标签关联失败', 'error');
+                        return;
+                    }
+                }
+                
+                // 如果是编辑角色且角色标签选择，更新角色标签关联
+                if (editingId && currentEntity === 'characters') {
+                    const charTagCheckboxes = document.querySelectorAll('input[name="field-tag_ids"]:checked');
+                    const charTagIds = Array.from(charTagCheckboxes).map(cb => cb.value);
+                    
+                    try {
+                        await fetch(`${API_BASE}/api/characters/${editingId}/tags`, {
+                            method: 'PUT',
+                            headers,
+                            body: JSON.stringify(charTagIds)
+                        });
+                    } catch (error) {
+                        console.error('更新角色标签关联失败:', error);
+                        showMessage('更新角色标签关联失败', 'error');
+                        return;
+                    }
+                }
+                
+                // 如果是编辑角色且游戏选择，更新角色-游戏关联
+                if (editingId && currentEntity === 'characters') {
+                    const gameCheckboxes = document.querySelectorAll('input[name="field-game_ids"]:checked');
+                    const gameIds = Array.from(gameCheckboxes).map(cb => cb.value);
+                    
+                    // 先删除该角色旧的关联，再创建新的关联
+                    try {
+                        const headers = { 'Content-Type': 'application/json' };
+                        if (accessToken) {
+                            headers['Authorization'] = `Bearer ${accessToken}`;
+                        }
+                        // 获取旧的游戏关联
+                        const oldResponse = await fetch(`${API_BASE}/api/admin/game_characters?character_id=${editingId}`, { headers });
+                        const oldGameChars = await oldResponse.json();
+                        // 删除旧的关联
+                        for (const gc of oldGameChars) {
+                            await fetch(`${API_BASE}/api/admin/game_characters/${gc.game_id}/${editingId}`, {
+                                method: 'DELETE',
+                                headers
+                            });
+                        }
+                        // 创建新的关联
+                        for (const gid of gameIds) {
+                            await fetch(`${API_BASE}/api/admin/game_characters`, {
+                                method: 'POST',
+                                headers,
+                                body: JSON.stringify({
+                                    game_id: gid,
+                                    character_id: editingId,
+                                    role_type: data.is_player_char ? '主角' : '配角',
+                                    is_main: data.is_player_char ? 1 : 0
+                                })
+                            });
+                        }
+                    } catch (error) {
+                        console.error('更新角色游戏关联失败:', error);
+                        showMessage('更新角色游戏关联失败', 'error');
+                        return;
+                    }
+                }
+                
+                // game_characters 和 character_relations 使用复合主键
+                let url = `${API_BASE}/api/admin/${currentEntity}`;
+                let method = editingId ? 'PUT' : 'POST';
+                
+                if (editingId) {
+                    url += `/${editingId}`;
+                }
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers,
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    closeModal();
+                    loadData();
+                } else {
+                    showMessage(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                showMessage('保存失败: ' + error.message, 'error');
+            }
+        }
+        
+        async function deleteItem(id) {
+            if (!confirm('确定要删除这条数据吗？')) return;
+            
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (accessToken) {
+                    headers['Authorization'] = `Bearer ${accessToken}`;
+                }
+
+                const response = await fetch(`${API_BASE}/api/admin/${currentEntity}/${id}`, {
+                    method: 'DELETE',
+                    headers
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    loadData();
+                } else {
+                    showMessage(result.message || '删除失败', 'error');
+                }
+            } catch (error) {
+                showMessage('删除失败: ' + error.message, 'error');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.remove('show');
+            editingId = null;
+        }
+
+        function showMessage(text, type) {
+            const msg = document.createElement('div');
+            msg.className = `message ${type}`;
+            msg.textContent = text;
+            document.body.appendChild(msg);
+            setTimeout(() => msg.remove(), 3000);
+        }
+
+        // 点击遮罩层关闭模态框
+        document.getElementById('modal-overlay').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // 初始加载
+        loadEntity('games');
+    </script>
+</body>
+</html>
